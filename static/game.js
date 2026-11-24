@@ -5,6 +5,7 @@
   const W = 600, H = 800;
   const TICK_MS = 10;            // 논리 틱 (100틱 = 1초)
   const TICKS_PER_SEC = 1000 / TICK_MS;
+  const AUTO_FIRE = window.matchMedia("(pointer: coarse)").matches; // 터치 기기는 탄 자동 발사
 
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
@@ -101,6 +102,8 @@
       fx: { rapid: 0, double: 0, pierce: 0, score2: 0, slow: 0 }, // 남은 틱
       tier: TIERS[1],
       banner: 0,
+      joy: { x: 0, y: 0 },   // 조이스틱 방향 (-1 ~ 1)
+      scroll: 0,             // 배경 스크롤 오프셋
       submitted: false,
     };
     spawnEnemies();
@@ -338,6 +341,10 @@
     if (keys.right) player.x = Math.min(W - 30, player.x + 6);
     if (keys.up) player.y = Math.max(H / 2, player.y - 6);
     if (keys.down) player.y = Math.min(H - 10, player.y + 6);
+    const DEAD = 0.2;
+    if (Math.abs(G.joy.x) > DEAD) player.x = clamp(player.x + G.joy.x * 7, 30, W - 30);
+    if (Math.abs(G.joy.y) > DEAD) player.y = clamp(player.y + G.joy.y * 7, H / 2, H - 10);
+    G.scroll = (G.scroll + 1) % H;
     if (player.inv > 0) player.inv--;
 
     for (const k in fx) if (fx[k] > 0) fx[k]--;
@@ -346,7 +353,7 @@
     const baseCd = fx.rapid > 0 ? 7 : 18;
     const muzzleY = player.y - 30;
 
-    if (keys.space && G.shootCd <= 0) {
+    if ((keys.space || AUTO_FIRE) && G.shootCd <= 0) {
       const offsets = fx.double > 0 ? [-10, 10] : [0];
       for (const o of offsets) G.bullets.push(bullet(player.x + o, muzzleY, true));
       G.shootCd = baseCd;
@@ -409,8 +416,13 @@
   }
 
   function drawStars() {
-    ctx.fillStyle = "rgba(200,200,200,0.47)";
-    for (const [sx, sy] of STARS) ctx.fillRect(sx, sy, 2, 2);
+    const off = G ? G.scroll : 0;
+    STARS.forEach(([sx, sy], i) => {
+      const near = i % 2 === 1;
+      const speed = near ? 1.6 : 0.6;
+      ctx.fillStyle = near ? "rgba(220,220,255,0.75)" : "rgba(160,160,180,0.35)";
+      ctx.fillRect(sx, (sy + off * speed) % H, near ? 2 : 1, near ? 2 : 1);
+    });
   }
 
   function drawBoss(b) {
@@ -543,7 +555,7 @@
     ctx.fillText("SCORE: " + G.state.score, W / 2 - 60, H / 2 + 20);
     ctx.font = "18px Arial";
     ctx.fillStyle = "gray";
-    ctx.fillText("Press R to Restart", W / 2 - 70, H / 2 + 60);
+    ctx.fillText(AUTO_FIRE ? "Tap to Restart" : "Press R to Restart", W / 2 - 70, H / 2 + 60);
   }
 
   function render() {
@@ -613,35 +625,14 @@
     };
   }
 
-  // 마우스: 좌우만 따라감 (기존 동작 유지)
-  // 터치: 손가락 위치를 따라가고, 누르고 있는 동안 자동 발사
-  let touchId = null;
+  // 마우스: 좌우만 따라감
   canvas.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "touch") {
-      G.player.x = clamp(toCanvas(e).x, 30, W - 30);
-      return;
-    }
-    if (e.pointerId !== touchId) return;
-    const p = toCanvas(e);
-    G.player.x = clamp(p.x, 30, W - 30);
-    G.player.y = clamp(p.y - 50, H / 2, H - 10); // 손가락에 기체가 가려지지 않게 위로 살짝 띄움
+    if (e.pointerType !== "touch") G.player.x = clamp(toCanvas(e).x, 30, W - 30);
   });
+  // 게임 오버 상태에서 화면을 탭하면 다시 시작
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch" || G.state.gameOver) return;
-    touchId = e.pointerId;
-    canvas.setPointerCapture(e.pointerId);
-    G.keys.space = true;
-    const p = toCanvas(e);
-    G.player.x = clamp(p.x, 30, W - 30);
-    G.player.y = clamp(p.y - 50, H / 2, H - 10);
+    if (e.pointerType === "touch" && G.state.gameOver) newGame();
   });
-  const endTouch = (e) => {
-    if (e.pointerId !== touchId) return;
-    touchId = null;
-    G.keys.space = false;
-  };
-  canvas.addEventListener("pointerup", endTouch);
-  canvas.addEventListener("pointercancel", endTouch);
 
   // 모바일 버튼
   function holdButton(id, key) {
@@ -663,9 +654,40 @@
     }
   });
 
+  // 다시하기: 게임 중이면 확인 후 처음부터
   document.getElementById("btn-restart").addEventListener("click", () => {
-    if (G.state.gameOver) newGame();
+    if (G.state.gameOver || confirm("처음부터 다시 시작할까요?")) newGame();
   });
+
+  // 조이스틱: 누른 위치에 따라 기체 이동 방향과 속도 결정
+  const joy = document.getElementById("joy");
+  const knob = document.getElementById("knob");
+  let joyId = null;
+  function joyUpdate(e) {
+    const r = joy.getBoundingClientRect();
+    const max = r.width / 2;
+    let dx = e.clientX - (r.left + max);
+    let dy = e.clientY - (r.top + max);
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx = (dx / d) * max; dy = (dy / d) * max; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    G.joy = { x: dx / max, y: dy / max };
+  }
+  joy.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    joyId = e.pointerId;
+    joy.setPointerCapture(e.pointerId);
+    joyUpdate(e);
+  });
+  joy.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) joyUpdate(e); });
+  const joyEnd = (e) => {
+    if (e.pointerId !== joyId) return;
+    joyId = null;
+    knob.style.transform = "";
+    G.joy = { x: 0, y: 0 };
+  };
+  joy.addEventListener("pointerup", joyEnd);
+  joy.addEventListener("pointercancel", joyEnd);
 
   // ---------- 최고 점수 (Flask API) ----------
   function renderBoard(list) {

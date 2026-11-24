@@ -94,3 +94,38 @@ html, body {
   .wrap { padding: 8px; }
   .panel { width: min(600px, 96vw); }
 }
+
+/* 모바일 조이스틱 + 버튼 배치 */
+.touch-controls { align-items: center; justify-content: space-between; }
+.joy {
+  position: relative;
+  flex: 0 0 130px;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: #15152a;
+  border: 2px solid #333;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: #3a3a60;
+  border: 2px solid #666;
+  pointer-events: none;
+}
+.tbtn-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  max-width: 200px;
+}
+.tbtn-col .tbtn { flex: none; }
