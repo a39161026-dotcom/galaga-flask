@@ -604,10 +604,67 @@
 
   window.addEventListener("blur", releaseKeys);
 
-  canvas.addEventListener("mousemove", (e) => {
+  // 캔버스 좌표로 변환
+  function toCanvas(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (W / rect.width);
-    G.player.x = clamp(x, 30, W - 30);
+    return {
+      x: (e.clientX - rect.left) * (W / rect.width),
+      y: (e.clientY - rect.top) * (H / rect.height),
+    };
+  }
+
+  // 마우스: 좌우만 따라감 (기존 동작 유지)
+  // 터치: 손가락 위치를 따라가고, 누르고 있는 동안 자동 발사
+  let touchId = null;
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch") {
+      G.player.x = clamp(toCanvas(e).x, 30, W - 30);
+      return;
+    }
+    if (e.pointerId !== touchId) return;
+    const p = toCanvas(e);
+    G.player.x = clamp(p.x, 30, W - 30);
+    G.player.y = clamp(p.y - 50, H / 2, H - 10); // 손가락에 기체가 가려지지 않게 위로 살짝 띄움
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" || G.state.gameOver) return;
+    touchId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    G.keys.space = true;
+    const p = toCanvas(e);
+    G.player.x = clamp(p.x, 30, W - 30);
+    G.player.y = clamp(p.y - 50, H / 2, H - 10);
+  });
+  const endTouch = (e) => {
+    if (e.pointerId !== touchId) return;
+    touchId = null;
+    G.keys.space = false;
+  };
+  canvas.addEventListener("pointerup", endTouch);
+  canvas.addEventListener("pointercancel", endTouch);
+
+  // 모바일 버튼
+  function holdButton(id, key) {
+    const btn = document.getElementById(id);
+    const down = (e) => { e.preventDefault(); G.keys[key] = true; };
+    const up = () => { G.keys[key] = false; };
+    btn.addEventListener("pointerdown", down);
+    btn.addEventListener("pointerup", up);
+    btn.addEventListener("pointercancel", up);
+    btn.addEventListener("pointerleave", up);
+  }
+  holdButton("btn-missile", "z");
+
+  document.getElementById("btn-bomb").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (G.bombCd <= 0 && !G.state.gameOver) {
+      triggerBomb();
+      G.bombCd = 180;
+    }
+  });
+
+  document.getElementById("btn-restart").addEventListener("click", () => {
+    if (G.state.gameOver) newGame();
   });
 
   // ---------- 최고 점수 (Flask API) ----------

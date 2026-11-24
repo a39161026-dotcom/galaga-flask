@@ -54,3 +54,43 @@ html, body {
 #board { padding-left: 22px; margin: 0; line-height: 1.8; }
 #board li span { float: right; font-variant-numeric: tabular-nums; }
 .help { color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+.stage-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 터치 기기: 캔버스 드래그가 페이지 스크롤로 넘어가지 않도록 */
+#game { touch-action: none; }
+
+.touch-controls {
+  display: none;
+  gap: 8px;
+  width: min(600px, 92vw);
+}
+.tbtn {
+  flex: 1;
+  padding: 14px 6px;
+  border: 1px solid #333;
+  border-radius: 8px;
+  background: #1c1c2e;
+  color: var(--fg);
+  font-size: 15px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tbtn:active { background: #2d2d48; }
+
+/* 터치 기기(손가락 조작)에서는 버튼 표시, 캔버스는 화면 폭에 맞춤 */
+@media (pointer: coarse) {
+  .touch-controls { display: flex; }
+  #game {
+    width: min(600px, 96vw);
+    max-height: none;
+  }
+  .wrap { padding: 8px; }
+  .panel { width: min(600px, 96vw); }
+}

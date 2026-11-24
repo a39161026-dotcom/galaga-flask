@@ -8,10 +8,19 @@
 </head>
 <body>
   <main class="wrap">
-    <canvas id="game" width="600" height="800"
-            data-player="{{ url_for('static', filename='images/player.png') }}"
-            data-enemy="{{ url_for('static', filename='images/enemy.png') }}"
-            data-boss="{{ url_for('static', filename='images/boss.png') }}"></canvas>
+    <div class="stage-col">
+      <canvas id="game" width="600" height="800"
+              data-player="{{ url_for('static', filename='images/player.png') }}"
+              data-enemy="{{ url_for('static', filename='images/enemy.png') }}"
+              data-boss="{{ url_for('static', filename='images/boss.png') }}"></canvas>
+
+      <!-- 터치 기기에서만 보임 (style.css의 pointer: coarse) -->
+      <div class="touch-controls">
+        <button id="btn-missile" class="tbtn">🚀 미사일</button>
+        <button id="btn-bomb" class="tbtn">💣 폭탄</button>
+        <button id="btn-restart" class="tbtn">🔄 재시작</button>
+      </div>
+    </div>
 
     <aside class="panel">
       <h2>최고 점수</h2>
@@ -22,7 +31,7 @@
       <p id="status" class="status"></p>
       <ol id="board"></ol>
       <p class="help">
-        이동: 방향키 / WASD / 마우스 &nbsp; 발사: SPACE &nbsp; 미사일: Z &nbsp; 폭탄: X &nbsp; 재시작: R
+        이동: 방향키 / WASD / 마우스 &nbsp; 발사: SPACE &nbsp; 미사일: Z &nbsp; 폭탄: X &nbsp; 재시작: R<br>모바일: 화면을 드래그해서 이동하면 자동 발사됩니다. 아래 버튼으로 미사일·폭탄을 씁니다.
       </p>
     </aside>
   </main>
