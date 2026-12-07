@@ -45,3 +45,11 @@ gunicorn app:app --workers 1 --bind 127.0.0.1:8000   # 배포와 같은 실행 �
 - **PythonAnywhere (현재 운영)**: 단계별 설정은 `DEPLOY_PYTHONANYWHERE.md`에 있습니다. 사용자 이름은 `leeseongheon`이고, 코드는 `/home/leeseongheon/galaga-flask`에 있습니다. 코드를 바꾸면 PythonAnywhere 콘솔에서 `git pull` 후 Web 탭의 **Reload**를 눌러야 반영됩니다.
 - **Render**: `render.yaml`이 Blueprint 설정이고, `gunicorn app:app --workers 1`로 시작합니다.
 - 저장소는 public입니다. 비밀값이나 토큰을 커밋하지 마세요.
+
+## 안드로이드 앱 (`android/`)
+
+- 웹 버전과 같은 규칙을 자바로 옮긴 앱입니다. 규칙은 `android/app/src/main/java/com/galaga/GameLogic.java`(안드로이드 의존 없음), 화면과 터치는 `GameView.java`에 있습니다.
+- 규칙을 바꾸면 웹(`static/game.js`)과 안드로이드(`GameLogic.java`) 둘 다 맞춰야 합니다.
+- 규칙 테스트: `android/test/run-tests.sh` (SDK 없이 실행 가능).
+- APK는 `.github/workflows/android.yml`이 `android/**` 변경 push마다 빌드해서 Actions 아티팩트로 올립니다. 이 환경에는 Android SDK가 없어서 APK를 직접 빌드할 수 없습니다.
+
