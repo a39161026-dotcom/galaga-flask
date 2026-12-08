@@ -96,6 +96,13 @@ public class GameView extends View {
         for (GameLogic.Enemy en : g.enemies) {
             c.drawBitmap(bmpEnemy, null, new RectF(
                     (float) en.x - 22, (float) en.y, (float) en.x + 22, (float) en.y + 44), null);
+            if (en.hp > 1) {
+                // 탱커 적: 노란 외곽선으로 표시
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2);
+                p.setColor(0xFFFFD34D);
+                c.drawRect((float) en.x - 24, (float) en.y - 2, (float) en.x + 24, (float) en.y + 46, p);
+            }
         }
         if (g.boss != null) drawBoss(c, g.boss);
         for (GameLogic.Item it : g.items) drawItem(c, it);
@@ -199,6 +206,10 @@ public class GameView extends View {
         addFx(rows, colors, secs, g.fxSlow, "🧊 감속", 0xFF78DCFF);
         for (int i = 0; i < rows.size(); i++) {
             text(c, rows.get(i) + " " + secs.get(i) + "s", 10, 62 + i * 18, 13, colors.get(i), true, Paint.Align.LEFT);
+        }
+
+        if (g.combo >= 2) {
+            text(c, "COMBO x" + g.comboMul() + " (" + g.combo + ")", W - 180, 58, 14, 0xFFFF7FD4, true, Paint.Align.LEFT);
         }
 
         if (g.bombCd <= 0) {

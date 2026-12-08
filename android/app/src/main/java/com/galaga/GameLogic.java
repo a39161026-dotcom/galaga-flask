@@ -43,8 +43,10 @@ public class GameLogic {
         public double x, y;
         public int hp = 1, points = 100;
         public boolean active = true;
+        /** 돌격 적: 대열에서 빠져나와 플레이어 쪽으로 내려옴 */
+        public boolean diving;
 
-        Enemy(double x, double y) { this.x = x; this.y = y; }
+        public Enemy(double x, double y) { this.x = x; this.y = y; }
     }
 
     public static final class Boss {
@@ -85,6 +87,7 @@ public class GameLogic {
     public double scroll;
     public int fxRapid, fxDouble, fxPierce, fxScore2, fxSlow;
     public int bombCd, shootCd, missileCd;
+    public int combo, comboTimer, diveTimer;
 
     // ---- 입력 (화면에서 씀) ----
     public boolean keyLeft, keyRight, keyUp, keyDown, keySpace, keyZ;
@@ -119,6 +122,7 @@ public class GameLogic {
         fxRapid = fxDouble = fxPierce = fxScore2 = fxSlow = 0;
         scroll = 0;
         joyX = joyY = 0;
+        combo = comboTimer = diveTimer = 0;
         spawnEnemies();
         beginStage();
     }
@@ -156,8 +160,26 @@ public class GameLogic {
     void spawnEnemies() {
         enemies = new ArrayList<>();
         for (int r = 0; r < 4; r++)
-            for (int c = 0; c < 8; c++)
-                enemies.add(new Enemy(50 + c * 68, 80 + r * 56));
+            for (int c = 0; c < 8; c++) {
+                Enemy en = new Enemy(50 + c * 68, 80 + r * 56);
+                // 4단계부터 일부 적은 체력 2 (탱커)
+                if (level >= 4 && rnd.nextDouble() < 0.25) en.hp = 2;
+                enemies.add(en);
+            }
+    }
+
+    /** 콤보 배율: 1~3연속 x1, 4~6 x2 ... 최대 x5 */
+    public int comboMul() {
+        return combo <= 0 ? 1 : Math.min(5, 1 + (combo - 1) / 3);
+    }
+
+    /** 적 처치 공통 처리 (점수 · 콤보 · 아이템) */
+    public void killEnemy(Enemy en) {
+        en.active = false;
+        combo++;
+        comboTimer = 150;
+        addScore(en.points * comboMul());
+        maybeDropItem(en.x, en.y);
     }
 
     public Boss makeBoss() {
@@ -235,6 +257,25 @@ public class GameLogic {
 
     // ---- 적 / 보스 ----
     void updateEnemies() {
+        // 돌격 적: 2단계부터 일정 간격으로 하나가 대열에서 빠져나옴
+        if (level >= 2) {
+            diveTimer++;
+            int interval = Math.max(90, (int) Math.round(240 / (tier.shootMul * roundMul())));
+            if (diveTimer >= interval) {
+                diveTimer = 0;
+                ArrayList<Enemy> cands = new ArrayList<>();
+                for (Enemy e : enemies) if (e.active && !e.diving) cands.add(e);
+                if (!cands.isEmpty()) cands.get(rnd.nextInt(cands.size())).diving = true;
+            }
+        }
+        for (Enemy en : enemies) {
+            if (!en.diving) continue;
+            double dxT = player.x - en.x;
+            en.x += Math.signum(dxT) * Math.min(Math.abs(dxT), 1.8);
+            en.y += 2.6;
+            if (en.y > H + 20) en.active = false;
+        }
+
         double slowMul = fxSlow > 0 ? 2 : 1;
         int baseSpeed = 15 - Math.min(level * 2, 10);
         int speed = Math.max(2, (int) Math.round(baseSpeed * slowMul / (tier.speedMul * roundMul())));
@@ -244,15 +285,16 @@ public class GameLogic {
             enemyMoveTimer = 0;
             boolean hitWall = false;
             for (Enemy en : enemies) {
+                if (en.diving) continue;
                 en.x += enemyDir * 8;
                 if (en.x < 20 || en.x > W - 20) hitWall = true;
             }
             if (hitWall) {
                 enemyDir = -enemyDir;
-                for (Enemy en : enemies) en.y += 20;
+                for (Enemy en : enemies) if (!en.diving) en.y += 20;
             }
             for (Enemy en : enemies) {
-                if (en.y > H - 80) {
+                if (!en.diving && en.y > H - 80) {
                     gameOver = true;
                     return;
                 }
@@ -302,6 +344,13 @@ public class GameLogic {
             bullets.add(bullet(b.x, b.y + 55, false));
             bullets.add(bullet(b.x + 20, b.y + 55, false));
         }
+        if (b.phase == 2 && b.moveTick % 70 == 0) {
+            // 플레이어를 노리는 조준탄
+            double dx = player.x - b.x, dy = player.y - (b.y + 55);
+            double len = Math.hypot(dx, dy);
+            if (len == 0) len = 1;
+            bullets.add(bullet(b.x, b.y + 55, false, dx / len * 4.5, dy / len * 4.5));
+        }
         if (b.phase == 2 && b.moveTick % 100 == 0) {
             for (int i = -2; i <= 2; i++) bullets.add(bullet(b.x + i * 18, b.y + 55, false));
         }
@@ -311,11 +360,7 @@ public class GameLogic {
     public void triggerBomb() {
         if (!bossStage) {
             for (Enemy en : enemies) {
-                if (en.active) {
-                    en.active = false;
-                    addScore(en.points);
-                    maybeDropItem(en.x, en.y);
-                }
+                if (en.active) killEnemy(en);
             }
             pruneEnemies();
         } else if (boss != null) {
@@ -339,11 +384,7 @@ public class GameLogic {
                     if (b.hits != null) b.hits.add(en);
                     else b.active = false;
                     en.hp--;
-                    if (en.hp <= 0) {
-                        en.active = false;
-                        addScore(en.points);
-                        maybeDropItem(en.x, en.y);
-                    }
+                    if (en.hp <= 0) killEnemy(en);
                 }
                 pruneEnemies();
             } else if (boss != null && !bossEntering(boss)) {
@@ -370,10 +411,18 @@ public class GameLogic {
 
         // 적기와 플레이어 직접 충돌
         for (Enemy en : enemies) {
-            if (en.active && overlaps(en.x - 22, en.y, 44, 44, player.x - 30, player.y - 60, 60, 60)) {
-                gameOver = true;
-                return;
+            if (!en.active || !overlaps(en.x - 22, en.y, 44, 44, player.x - 30, player.y - 60, 60, 60)) continue;
+            if (en.diving) {
+                en.active = false;
+                if (player.inv <= 0) {
+                    loseLife();
+                    player.inv = 120;
+                    if (gameOver) return;
+                }
+                continue;
             }
+            gameOver = true;
+            return;
         }
     }
 
@@ -396,6 +445,7 @@ public class GameLogic {
         if (fxSlow > 0) fxSlow--;
         scroll = (scroll + 1) % H;
         if (banner > 0) banner--;
+        if (comboTimer > 0 && --comboTimer == 0) combo = 0;
 
         int baseCd = fxRapid > 0 ? 7 : 18;
         double muzzleY = player.y - 30;
@@ -445,6 +495,7 @@ public class GameLogic {
         else updateBoss();
 
         checkCollisions();
+        pruneEnemies();
 
         // 단계 클리어: 3, 6, 9단계는 보스전 (라운드마다 반복)
         if (!bossStage && enemies.isEmpty() && !gameOver) {
@@ -452,6 +503,7 @@ public class GameLogic {
                 bossStage = true;
                 boss = makeBoss();
             } else {
+                addScore(50 * level); // 단계 클리어 보너스
                 level++;
                 enemyDir = 1;
                 spawnEnemies();

@@ -104,6 +104,9 @@
       banner: 0,
       joy: { x: 0, y: 0 },   // 조이스틱 방향 (-1 ~ 1)
       scroll: 0,             // 배경 스크롤 오프셋
+      combo: 0,
+      comboTimer: 0,
+      diveTimer: 0,
       submitted: false,
     };
     spawnEnemies();
@@ -121,12 +124,30 @@
     G.state.score += G.fx.score2 > 0 ? pts * 2 : pts;
   }
 
+  // 콤보: 1.5초 안에 연속 처치하면 점수 배율이 올라감 (최대 x5)
+  function comboMul() {
+    return G.combo <= 0 ? 1 : Math.min(5, 1 + Math.floor((G.combo - 1) / 3));
+  }
+
+  function killEnemy(en) {
+    en.active = false;
+    G.combo++;
+    G.comboTimer = 150;
+    addScore(en.points * comboMul());
+    maybeDropItem(en.x, en.y);
+  }
+
   function spawnEnemies() {
     G.enemies = [];
     const rows = 4, cols = 8, startX = 50, startY = 80, gapX = 68, gapY = 56;
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < cols; c++)
-        G.enemies.push({ x: startX + c * gapX, y: startY + r * gapY, hp: 1, points: 100, active: true });
+        G.enemies.push({
+          x: startX + c * gapX, y: startY + r * gapY,
+          // 4단계부터 일부 적은 체력 2 (탱커)
+          hp: (G.state.level >= 4 && Math.random() < 0.25) ? 2 : 1,
+          points: 100, active: true, diving: false,
+        });
   }
 
   function makeBoss() {
@@ -194,6 +215,24 @@
 
   function updateEnemies() {
     const lvl = G.state.level;
+
+    // 돌격 적: 2단계부터 일정 간격으로 하나가 대열에서 빠져나와 플레이어를 향해 내려옴
+    if (lvl >= 2) {
+      G.diveTimer++;
+      const interval = Math.max(90, Math.round(240 / (G.tier.shootMul * roundMul())));
+      if (G.diveTimer >= interval) {
+        G.diveTimer = 0;
+        const cands = G.enemies.filter((e) => e.active && !e.diving);
+        if (cands.length) cands[Math.floor(Math.random() * cands.length)].diving = true;
+      }
+    }
+    for (const en of G.enemies) {
+      if (!en.diving) continue;
+      const dxT = G.player.x - en.x;
+      en.x += Math.sign(dxT) * Math.min(Math.abs(dxT), 1.8);
+      en.y += 2.6;
+      if (en.y > H + 20) en.active = false;
+    }
     const slowMul = G.fx.slow > 0 ? 2 : 1;
     const baseSpeed = 15 - Math.min(lvl * 2, 10);
     const speed = Math.max(2, Math.round((baseSpeed * slowMul) / (G.tier.speedMul * roundMul())));
@@ -203,16 +242,17 @@
       G.enemyMoveTimer = 0;
       let hitWall = false;
       for (const en of G.enemies) {
+        if (en.diving) continue;
         en.x += G.enemyDir * 8;
         if (en.x < 20 || en.x > W - 20) hitWall = true;
       }
       if (hitWall) {
         G.enemyDir = -G.enemyDir;
-        for (const en of G.enemies) en.y += 20;
+        for (const en of G.enemies) if (!en.diving) en.y += 20;
       }
       // 적이 플레이어 라인까지 내려오면 게임오버
       for (const en of G.enemies) {
-        if (en.y > H - 80) { G.state.gameOver = true; return; }
+        if (!en.diving && en.y > H - 80) { G.state.gameOver = true; return; }
       }
     }
 
@@ -258,6 +298,12 @@
       G.bullets.push(bullet(b.x, b.y + 55, false));
       G.bullets.push(bullet(b.x + 20, b.y + 55, false));
     }
+    if (b.phase === 2 && b.moveTick % 70 === 0) {
+      // 플레이어를 노리는 조준탄
+      const dx = G.player.x - b.x, dy = G.player.y - (b.y + 55);
+      const len = Math.hypot(dx, dy) || 1;
+      G.bullets.push(bullet(b.x, b.y + 55, false, (dx / len) * 4.5, (dy / len) * 4.5));
+    }
     if (b.phase === 2 && b.moveTick % 100 === 0) {
       for (let i = -2; i <= 2; i++) G.bullets.push(bullet(b.x + i * 18, b.y + 55, false));
     }
@@ -267,11 +313,7 @@
   function triggerBomb() {
     if (!G.bossStage) {
       for (const en of G.enemies) {
-        if (en.active) {
-          en.active = false;
-          addScore(en.points);
-          maybeDropItem(en.x, en.y);
-        }
+        if (en.active) killEnemy(en);
       }
       G.enemies = G.enemies.filter((en) => en.active);
     } else if (G.boss) {
@@ -295,11 +337,7 @@
           if (b.hits && b.hits.has(en)) continue;
           if (!overlaps(bulletBox(b), enemyBox(en))) continue;
           if (b.hits) b.hits.add(en); else b.active = false;
-          if (--en.hp <= 0) {
-            en.active = false;
-            addScore(en.points);
-            maybeDropItem(en.x, en.y);
-          }
+          if (--en.hp <= 0) killEnemy(en);
         }
         G.enemies = G.enemies.filter((en) => en.active);
       } else if (G.boss && !bossEntering(G.boss)) {
@@ -325,10 +363,18 @@
 
     // 적기와 플레이어 직접 충돌
     for (const en of G.enemies) {
-      if (en.active && overlaps(enemyBox(en), playerBox(player))) {
-        state.gameOver = true;
-        return;
+      if (!en.active || !overlaps(enemyBox(en), playerBox(player))) continue;
+      if (en.diving) {
+        en.active = false;
+        if (player.inv <= 0) {
+          loseLife();
+          player.inv = 120;
+          if (state.gameOver) return;
+        }
+        continue;
       }
+      state.gameOver = true;
+      return;
     }
   }
 
@@ -349,6 +395,7 @@
 
     for (const k in fx) if (fx[k] > 0) fx[k]--;
     if (G.banner > 0) G.banner--;
+    if (G.comboTimer > 0 && --G.comboTimer === 0) G.combo = 0;
 
     const baseCd = fx.rapid > 0 ? 7 : 18;
     const muzzleY = player.y - 30;
@@ -394,6 +441,7 @@
     else updateBoss();
 
     checkCollisions();
+    G.enemies = G.enemies.filter((en) => en.active);
 
     // 단계 클리어 판정: 단계 3, 6, 9는 보스전 (라운드마다 반복)
     if (!G.bossStage && G.enemies.length === 0 && !state.gameOver) {
@@ -401,6 +449,7 @@
         G.bossStage = true;
         G.boss = makeBoss();
       } else {
+        addScore(50 * state.level); // 단계 클리어 보너스
         state.level++;
         G.enemyDir = 1;
         spawnEnemies();
@@ -516,6 +565,11 @@
       ctx.fillText(`${label} ${Math.ceil(ticks / TICKS_PER_SEC)}s`, 10, 62 + i * 18);
     });
 
+    if (G.combo >= 2) {
+      ctx.font = "bold 16px Arial";
+      ctx.fillStyle = "#ffd700";
+      ctx.fillText(`COMBO x${comboMul()} (${G.combo})`, W - 180, 58);
+    }
     if (G.bombCd <= 0) {
       ctx.font = "13px Arial";
       ctx.fillStyle = "rgb(255,160,0)";
@@ -565,7 +619,14 @@
 
     if (G.state.gameOver) return drawGameOver();
 
-    for (const en of G.enemies) drawSprite("enemy", en.x - 22, en.y, 44, 44);
+    for (const en of G.enemies) {
+      drawSprite("enemy", en.x - 22, en.y, 44, 44);
+      if (en.hp > 1) {
+        ctx.strokeStyle = "#ffd34d";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(en.x - 24, en.y - 2, 48, 48);
+      }
+    }
     if (G.boss) drawBoss(G.boss);
     for (const it of G.items) drawItem(it);
     for (const b of G.bullets) drawBullet(b);
