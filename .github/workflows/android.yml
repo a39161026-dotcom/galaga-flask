@@ -22,7 +22,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
 
       - name: 규칙 테스트
         run: javac -encoding UTF-8 -d /tmp/gl android/app/src/main/java/com/galaga/GameLogic.java android/test/GameLogicTest.java && java -cp /tmp/gl GameLogicTest
@@ -36,3 +36,18 @@ jobs:
         with:
           name: galaga-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: AAB 빌드 (구글 플레이 업로드용)
+        working-directory: android
+        run: gradle :app:bundleRelease --no-daemon
+        env:
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: AAB 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: galaga-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
