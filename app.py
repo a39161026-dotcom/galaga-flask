@@ -7,7 +7,6 @@ from flask import Flask, jsonify, render_template, request
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCORES_FILE = os.path.join(BASE_DIR, "scores.json")
-MAX_SCORES = 10
 MAX_NAME_LEN = 12
 MAX_SCORE = 10_000_000
 
@@ -55,7 +54,6 @@ def post_score():
         scores = load_scores()
         scores.append({"name": name, "score": score})
         scores.sort(key=lambda s: s["score"], reverse=True)
-        scores = scores[:MAX_SCORES]
         save_scores(scores)
     return jsonify(scores)
 

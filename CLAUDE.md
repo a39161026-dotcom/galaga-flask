@@ -22,7 +22,7 @@ gunicorn app:app --workers 1 --bind 127.0.0.1:8000   # 배포와 같은 실행 �
 게임 로직과 서버 역할이 명확히 나뉘어 있습니다.
 
 - **`static/game.js`**: 게임 전체 로직과 Canvas 렌더링이 여기 있습니다. 즉시 실행 함수(IIFE) 하나로 감싸져 있고, 전역 상태는 `G` 하나입니다. `newGame()`이 상태를 초기화하고, `tick()`이 게임 한 틱을 진행하고, `render()`가 그립니다.
-- **`app.py`**: Flask 서버입니다. 페이지(`/`)와 최고 점수 API(`GET/POST /api/scores`)만 제공하고, 게임 로직은 없습니다. 점수는 `scores.json`에 상위 10개만 저장합니다. 파일 쓰기는 `threading.Lock`으로 보호합니다.
+- **`app.py`**: Flask 서버입니다. 페이지(`/`)와 최고 점수 API(`GET/POST /api/scores`)만 제공하고, 게임 로직은 없습니다. 점수는 `scores.json`에 전부 저장하고, 목록은 높은 순으로 보여 줍니다(제한 없음). 파일 쓰기는 `threading.Lock`으로 보호합니다.
 - **`templates/index.html`**: Canvas와 점수판 패널이 있는 단일 페이지입니다. 이미지 경로는 `<canvas>`의 `data-*` 속성으로 JS에 넘깁니다.
 
 ### game.js 작업할 때 알아둘 점

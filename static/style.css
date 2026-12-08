@@ -51,7 +51,7 @@ html, body {
 }
 .submit button:disabled { opacity: .4; cursor: default; }
 .status { min-height: 1.2em; color: var(--muted); font-size: 13px; margin: 8px 0; }
-#board { padding-left: 22px; margin: 0; line-height: 1.8; }
+#board { padding-left: 22px; margin: 0; line-height: 1.8; max-height: 320px; overflow-y: auto; }
 #board li span { float: right; font-variant-numeric: tabular-nums; }
 .help { color: var(--muted); font-size: 12px; line-height: 1.6; }
 
