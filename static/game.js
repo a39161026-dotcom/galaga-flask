@@ -144,8 +144,8 @@
       for (let c = 0; c < cols; c++)
         G.enemies.push({
           x: startX + c * gapX, y: startY + r * gapY,
-          // 4단계부터 일부 적은 체력 2 (탱커)
-          hp: (G.state.level >= 4 && Math.random() < 0.25) ? 2 : 1,
+          // 5단계부터 일부 적은 체력 2 (탱커)
+          hp: (G.state.level >= 5 && Math.random() < 0.25) ? 2 : 1,
           points: 100, active: true, diving: false,
         });
   }
@@ -216,8 +216,8 @@
   function updateEnemies() {
     const lvl = G.state.level;
 
-    // 돌격 적: 2단계부터 일정 간격으로 하나가 대열에서 빠져나와 플레이어를 향해 내려옴
-    if (lvl >= 2) {
+    // 돌격 적: 3단계부터 일정 간격으로 하나가 대열에서 빠져나와 플레이어를 향해 내려옴
+    if (lvl >= 3) {
       G.diveTimer++;
       const interval = Math.max(90, Math.round(240 / (G.tier.shootMul * roundMul())));
       if (G.diveTimer >= interval) {

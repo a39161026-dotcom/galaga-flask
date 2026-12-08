@@ -98,24 +98,24 @@ public class GameLogicTest {
         for (int i = 0; i < 40; i++) g.killEnemy(new GameLogic.Enemy(0, 0));
         check(g.comboMul() == 5, "combo: multiplier capped at x5");
 
-        // 돌격 적: 2단계부터 나옴
+        // 돌격 적: 3단계부터 나옴
         g = new GameLogic(7);
-        g.level = 2;
+        g.level = 3;
         boolean dived = false;
         for (int i = 0; i < 600 && !dived; i++) {
             g.tick();
             for (GameLogic.Enemy e : g.enemies) if (e.diving) dived = true;
         }
-        check(dived, "dive enemy appears in stage 2");
+        check(dived, "dive enemy appears in stage 3");
 
-        // 탱커 적: 4단계 이후 생성되는 적 중 일부는 체력 2
+        // 탱커 적: 5단계부터 생성되는 적 중 일부는 체력 2
         g = new GameLogic(8);
         g.level = 4;
         g.enemies.clear();
         g.tick(); // 전멸 상태 → 다음 단계(5) 생성
         int tanks = 0;
         for (GameLogic.Enemy e : g.enemies) if (e.hp > 1) tanks++;
-        check(g.level == 5 && tanks > 0, "tanker enemies appear from stage 4 (got " + tanks + ")");
+        check(g.level == 5 && tanks > 0, "tanker enemies appear from stage 5 (got " + tanks + ")");
 
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

@@ -162,8 +162,8 @@ public class GameLogic {
         for (int r = 0; r < 4; r++)
             for (int c = 0; c < 8; c++) {
                 Enemy en = new Enemy(50 + c * 68, 80 + r * 56);
-                // 4단계부터 일부 적은 체력 2 (탱커)
-                if (level >= 4 && rnd.nextDouble() < 0.25) en.hp = 2;
+                // 5단계부터 일부 적은 체력 2 (탱커)
+                if (level >= 5 && rnd.nextDouble() < 0.25) en.hp = 2;
                 enemies.add(en);
             }
     }
@@ -257,8 +257,8 @@ public class GameLogic {
 
     // ---- 적 / 보스 ----
     void updateEnemies() {
-        // 돌격 적: 2단계부터 일정 간격으로 하나가 대열에서 빠져나옴
-        if (level >= 2) {
+        // 돌격 적: 3단계부터 일정 간격으로 하나가 대열에서 빠져나옴
+        if (level >= 3) {
             diveTimer++;
             int interval = Math.max(90, (int) Math.round(240 / (tier.shootMul * roundMul())));
             if (diveTimer >= interval) {

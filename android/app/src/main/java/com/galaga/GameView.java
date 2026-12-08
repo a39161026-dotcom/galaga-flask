@@ -46,6 +46,10 @@ public class GameView extends View {
     int joyPid = -1;
     volatile boolean submitted = false;
     volatile String submitMsg = "";
+    // 순위판(서버 TOP 5)
+    volatile String[] boardLines = new String[0];
+    volatile String boardStatus = "";
+    boolean boardLoaded = false;
 
     public GameView(Context ctx) {
         super(ctx);
@@ -258,6 +262,14 @@ public class GameView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xB4000000);
         c.drawRect(0, 0, W, H, p);
+        if (!boardLoaded) loadBoard();
+        text(c, "🏆 순위 TOP 5", W / 2f, 150, 22, 0xFFFFD34D, true, Paint.Align.CENTER);
+        if (boardLines.length == 0) {
+            text(c, boardStatus, W / 2f, 185, 16, Color.WHITE, false, Paint.Align.CENTER);
+        }
+        for (int i = 0; i < boardLines.length; i++) {
+            text(c, boardLines[i], W / 2f, 185 + i * 24, 18, Color.WHITE, false, Paint.Align.CENTER);
+        }
         text(c, "GAME OVER", W / 2f, H / 2f - 30, 48, Color.RED, true, Paint.Align.CENTER);
         text(c, "SCORE: " + g.score, W / 2f, H / 2f + 20, 24, Color.WHITE, true, Paint.Align.CENTER);
 
@@ -321,6 +333,7 @@ public class GameView extends View {
             if (inRect(RESTART_BTN, x, y)) {
                 submitted = false;
                 submitMsg = "";
+                boardLoaded = false;
                 g.newGame();
             } else if (inRect(SUBMIT_BTN, x, y) && !submitted) {
                 submit();
@@ -378,6 +391,42 @@ public class GameView extends View {
                 msg = "등록 실패: 네트워크를 확인하세요.";
             }
             submitMsg = msg;
+            boardLoaded = false; // 등록 후 순위를 다시 불러옴
+            postInvalidate();
+        }).start();
+    }
+
+    /** 서버에서 상위 5명 순위를 받아 boardLines에 저장 */
+    void loadBoard() {
+        boardLoaded = true;
+        boardStatus = "순위 불러오는 중...";
+        new Thread(() -> {
+            String status;
+            String[] lines = new String[0];
+            try {
+                HttpURLConnection con = (HttpURLConnection) new URL(SCORE_API).openConnection();
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                java.io.InputStream in = con.getInputStream();
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] tmp = new byte[4096];
+                int n;
+                while ((n = in.read(tmp)) != -1) buf.write(tmp, 0, n);
+                in.close();
+                con.disconnect();
+                org.json.JSONArray arr = new org.json.JSONArray(buf.toString("UTF-8"));
+                int count = Math.min(5, arr.length());
+                lines = new String[count];
+                for (int i = 0; i < count; i++) {
+                    org.json.JSONObject o = arr.getJSONObject(i);
+                    lines[i] = (i + 1) + ". " + o.getString("name") + "  " + o.getInt("score");
+                }
+                status = arr.length() == 0 ? "아직 기록이 없습니다." : "";
+            } catch (Exception e) {
+                status = "순위를 불러오지 못했습니다.";
+            }
+            boardLines = lines;
+            boardStatus = status;
             postInvalidate();
         }).start();
     }
